@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <meta name="description" content="Quickly and easily reserve a washer and dryer for your next laundry cycle with Invicta Laundry.">
+    
+    <title>Invicta Laundry</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+
+    <style>
+        :root { font-family: 'Inter', sans-serif; }
+        .booking-grid {
+            display: grid;
+            grid-template-columns: 80px repeat(24, minmax(60px, 1fr)); 
+            gap: 1px;
+            background-color: #e5e7eb;
+            overflow: auto;
+            min-width: 100%;
+            scroll-behavior: smooth;
+        }
+        .header-cell, .resource-cell, .slot-cell {
+            padding: 8px 4px; text-align: center; border-radius: 4px; white-space: nowrap;
+        }
+        .header-cell, .resource-cell {
+            background-color: #374151; color: white; font-weight: 600;
+            position: sticky; left: 0; z-index: 10;
+        }
+        .header-cell.time-header { position: sticky; top: 0; z-index: 20; background-color: #1f2937; }
+        
+        .slot-cell.empty { background-color: #f3f4f6; cursor: pointer; }
+        .slot-cell.empty:hover { background-color: #e5e7eb; }
+        .slot-cell.booked-other { background-color: #fca5a5; color: #7f1d1d; cursor: pointer; font-weight: bold; font-size: 10px; overflow:hidden; }
+        .slot-cell.booked-user { background-color: #6ee7b7; color: #064e3b; cursor: pointer; font-weight: bold; }
+        .slot-cell.selected { background-color: #93c5fd; color: #1e3a8a; box-shadow: inset 0 0 0 2px #1d4ed8; }
+
+        .manager-active .resource-cell { 
+            cursor: pointer; 
+            border: 2px solid #fbbf24;
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8">
+
+    <main class="max-w-7xl mx-auto bg-white shadow-xl rounded-xl p-4 sm:p-8 relative min-h-[500px]">
+        
+        <header class="mb-6 border-b pb-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-gray-800">Invicta Laundry</h1>
+            <div class="flex items-center space-x-4">
+                <span id="status" class="text-sm font-bold text-yellow-600">Connecting...</span>
+                <button id="logoutBtn" onclick="logout()" class="hidden text-sm text-red-600 font-semibold hover:underline">Log Out</button>
+                <button onclick="toggleAdminMode()" id="admin-btn" class="w-4 h-4 rounded-full bg-yellow-500 cursor-pointer shadow-sm hover:scale-110" title="Manager Login"></button>
+            </div>
+        </header>
+
+        <div id="manager-banner" class="hidden bg-yellow-100 border-l-4 border-yellow-600 text-yellow-800 p-4 mb-4 rounded text-sm">
+            <b>Manager Mode Active:</b> Tap a machine name (e.g., "W1") to toggle it Out of Order. Click the red dot to log out.
+        </div>
+
+        <div id="home-view" class="p-8 text-center fade-in">
+            <img src="Logo.webp" alt="Invicta Logo" class="w-32 h-32 block mx-auto mb-4 object-contain" onerror="this.style.display='none'">
+            
+            <h2 class="text-5xl font-extrabold [color:#613959] mb-4" style="font-family: 'Playfair Display', serif;">Welcome to Invicta's Laundry Booking System</h2>
+            <p class="text-lg text-gray-600 mb-8">Quickly and easily reserve a washer and dryer for your next laundry cycle.</p>
+
+            <div class="max-w-md mx-auto bg-gray-100 p-6 rounded-lg shadow-lg text-left">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4 border-b pb-2 border-[color:#613959]" style="font-family: 'Playfair Display', serif;">System Rules</h3>
+                <ul class="space-y-3 text-gray-700 list-inside list-disc">
+                    <li>Book only <strong>two machines per slot</strong> (Max: 2 Washers and 2 Dryers per hour).</li>
+                    <li>All bookings are shared in <strong>real-time</strong>.</li>
+                </ul>
+            </div>
+
+            <div id="auth-section" class="mt-8">
+                <button onclick="loginWithGoogle()" class="px-8 py-3 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 transform hover:scale-105 transition duration-300 flex items-center justify-center mx-auto space-x-2">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12.24 10.285V14.4h6.806c-.275 1.765-2.056 5.174-6.806 5.174-4.095 0-7.439-3.389-7.439-7.574s3.345-7.574 7.439-7.574c2.33 0 3.891.989 4.785 1.849l3.254-3.138C18.189 1.186 15.479 0 12.24 0c-6.635 0-12 5.365-12 12s5.365 12 12 12c6.926 0 11.52-4.869 11.52-11.726 0-.788-.085-1.39-.189-1.989H12.24z"/></svg>
+                    <span>Sign in with Tuks Email</span>
+                </button>
+                <p class="text-sm text-gray-500 mt-2">Requires a @tuks.co.za account</p>
+            </div>
+
+            <div id="start-section" class="mt-8 hidden">
+                <button onclick="switchView('main')" class="px-8 py-3 [background-color:#613959] text-white font-bold rounded-xl shadow-lg hover:opacity-90 transform hover:scale-105 transition duration-300">
+                    Start Booking
+                </button>
+            </div>
+        </div>
+
+        <div id="main-view" class="space-y-4 hidden fade-in">
+            <div class="flex flex-col sm:flex-row justify-between bg-[color:#8f5087] p-4 rounded-lg shadow-inner text-white">
+                <div class="flex items-center space-x-4">
+                    <label for="datePicker">Date:</label>
+                    <input type="date" id="datePicker" class="p-1 rounded text-black text-sm">
+                </div>
+                <button id="bookBtn" onclick="showForm()" disabled class="px-4 py-1 bg-white text-[color:#613959] font-bold rounded disabled:opacity-50">Book (0)</button>
+            </div>
+            <div id="grid" class="booking-grid shadow-md rounded-lg h-[600px]"></div>
+        </div>
+
+        <div id="form-view" class="hidden max-w-md mx-auto py-10 fade-in">
+            <h2 class="text-2xl font-bold mb-4 text-[color:#613959]">Confirm Your Booking</h2>
+            <div id="summary" class="bg-gray-100 p-4 rounded mb-6 text-sm font-semibold text-gray-700"></div>
+            <form id="bookingForm" class="space-y-4">
+                <input type="text" id="uName" aria-label="Your Name" placeholder="Your Name" required class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-[#613959] outline-none">
+                
+                <input type="tel" id="uContact" aria-label="Contact Number" inputmode="numeric" placeholder="Phone (e.g. 082 123 4567)" required maxlength="12" class="w-full p-3 border rounded-lg focus:ring-2 focus:ring-[#613959] outline-none">
+                
+                <div class="flex justify-between pt-4">
+                    <button type="button" onclick="switchView('main')" class="px-6 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition">Back</button>
+                    <button type="submit" class="px-8 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg shadow transition">Confirm</button>
+                </div>
+            </form>
+        </div>
+    </main> <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getDatabase, ref, push, onValue, remove, set, query, orderByChild, equalTo } 
+        from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut, signInWithEmailAndPassword } 
+        from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDBgs5swsrhJSnwceMuccVKYtg-vhTC1f4",
+            authDomain: "invicta-laundry.firebaseapp.com",
+            projectId: "invicta-laundry",
+            storageBucket: "invicta-laundry.firebasestorage.app",
+            messagingSenderId: "74813556462",
+            appId: "1:74813556462:web:19e05746a934cfb6cc15ff"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ hd: 'tuks.co.za' });
+        
+        const MANAGER_EMAIL = "u23899931@tuks.co.za"; 
+        
+        let userId = null;
+        let isAdmin = false;
+        let state = { date: new Date().toISOString().split('T')[0], bookings: {}, selected: {}, maintenance: {} };
+        let unsubscribe = null;
+
+        document.getElementById('uContact').addEventListener('input', function (e) {
+            let rawData = e.target.value.replace(/\D/g, '');
+            if (rawData.length > 6) {
+                e.target.value = rawData.slice(0, 3) + ' ' + rawData.slice(3, 6) + ' ' + rawData.slice(6, 10);
+            } else if (rawData.length > 3) {
+                e.target.value = rawData.slice(0, 3) + ' ' + rawData.slice(3, 6);
+            } else {
+                e.target.value = rawData;
+            }
+        });
+
+        window.scrollToCurrentTime = () => {
+            const hour = new Date().getHours();
+            const timeStr = String(hour).padStart(2, '0') + "00";
+            const targetCol = document.getElementById(`time-${timeStr}`);
+            
+            if (targetCol) {
+                const grid = document.getElementById('grid');
+                grid.scrollLeft = targetCol.offsetLeft - 80;
+            }
+        };
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                isAdmin = (user.email === MANAGER_EMAIL);
+
+                if (isAdmin || (user.email && user.email.endsWith('@tuks.co.za'))) {
+                    userId = user.uid;
+                    
+                    const gridEl = document.getElementById('grid');
+                    if (isAdmin) {
+                        gridEl.classList.add('manager-active');
+                        document.getElementById('manager-banner').classList.remove('hidden');
+                        document.getElementById('admin-btn').classList.replace('bg-yellow-500', 'bg-red-500'); 
+                    } else {
+                        gridEl.classList.remove('manager-active');
+                        document.getElementById('manager-banner').classList.add('hidden');
+                        document.getElementById('admin-btn').classList.replace('bg-red-500', 'bg-yellow-500');
+                    }
+
+                    document.getElementById('auth-section').classList.add('hidden');
+                    document.getElementById('start-section').classList.remove('hidden');
+                    document.getElementById('logoutBtn').classList.remove('hidden');
+
+                    onValue(ref(db, 'maintenance'), (snap) => {
+                        state.maintenance = snap.val() || {};
+                        if(gridEl.innerHTML !== '') renderGrid();
+                    });
+
+                    subscribeToDate(state.date);
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Access Denied',
+                        text: 'You must use a valid @tuks.co.za student email address.',
+                        confirmButtonColor: '#613959'
+                    });
+                    signOut(auth);
+                }
+            } else {
+                userId = null;
+                isAdmin = false;
+                document.getElementById('auth-section').classList.remove('hidden');
+                document.getElementById('start-section').classList.add('hidden');
+                document.getElementById('logoutBtn').classList.add('hidden');
+                
+                document.getElementById('manager-banner').classList.add('hidden');
+                document.getElementById('admin-btn').classList.replace('bg-red-500', 'bg-yellow-500');
+                if(document.getElementById('grid')) document.getElementById('grid').classList.remove('manager-active');
+
+                document.getElementById('status').innerText = "Waiting for login...";
+                document.getElementById('status').className = "text-sm font-bold text-gray-500";
+            }
+        });
+
+        window.toggleAdminMode = async () => {
+            if (isAdmin) {
+                const res = await Swal.fire({
+                    title: "Log out of Manager Mode?",
+                    icon: "warning",
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Log Out'
+                });
+                if(res.isConfirmed) {
+                    await signOut(auth);
+                }
+            } else {
+                const { value: formValues } = await Swal.fire({
+                    title: 'Manager Login',
+                    html:
+                        '<input id="swal-email" class="swal2-input" placeholder="Email">' +
+                        '<input id="swal-pass" type="password" class="swal2-input" placeholder="Password">',
+                    focusConfirm: false,
+                    showCancelButton: true,
+                    confirmButtonColor: '#613959',
+                    preConfirm: () => {
+                        return [
+                            document.getElementById('swal-email').value,
+                            document.getElementById('swal-pass').value
+                        ]
+                    }
+                });
+
+                if (formValues) {
+                    const [email, pass] = formValues;
+                    if (!email || !pass) return;
+                    try {
+                        await signInWithEmailAndPassword(auth, email, pass);
+                        Swal.fire({icon: 'success', title: 'Logged In', text: 'Manager mode activated', confirmButtonColor: '#613959', timer: 1500});
+                    } catch (e) {
+                        Swal.fire({icon: 'error', title: 'Login Failed', text: 'Check your email or password.', confirmButtonColor: '#613959'});
+                    }
+                }
+            }
+        };
+
+        window.toggleMachineStatus = async (machineName) => {
+            if (!isAdmin) return;
+            if (state.maintenance[machineName]) {
+                await remove(ref(db, 'maintenance/' + machineName)); 
+            } else {
+                const res = await Swal.fire({
+                    title: `Mark ${machineName} as Out of Order?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    confirmButtonText: 'Yes, break it!'
+                });
+                if(res.isConfirmed) {
+                    await set(ref(db, 'maintenance/' + machineName), true); 
+                }
+            }
+        };
+        
+        window.loginWithGoogle = async () => {
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (error) {
+                console.error("Login Error:", error);
+                Swal.fire({icon: 'error', title: 'Login Error', text: 'Login was cancelled or failed.', confirmButtonColor: '#613959'});
+            }
+        };
+
+        window.logout = async () => {
+            const res = await Swal.fire({
+                title: "Are you sure you want to log out?",
+                icon: "question",
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                confirmButtonText: 'Log Out'
+            });
+            if (res.isConfirmed) {
+                await signOut(auth);
+                switchView('home');
+            }
+        };
+
+        function subscribeToDate(dateStr) {
+            document.getElementById('status').innerText = "Syncing...";
+
+            const bookingsQuery = query(ref(db, 'bookings'), orderByChild('date'), equalTo(dateStr));
+            
+            if (unsubscribe) unsubscribe();
+            
+            unsubscribe = onValue(bookingsQuery, (snapshot) => {
+                state.bookings = {};
+                const data = snapshot.val();
+                if (data) {
+                    Object.keys(data).forEach(key => {
+                        const record = data[key];
+                        state.bookings[record.key] = { ...record, id: key };
+                    });
+                }
+                renderGrid();
+                document.getElementById('status').innerText = "Online";
+                document.getElementById('status').className = "text-sm font-bold text-green-600";
+            });
+        }
+
+        window.submitBooking = async (e) => {
+            e.preventDefault();
+            
+            const rawPhone = document.getElementById('uContact').value.replace(/\D/g, '');
+            if (rawPhone.length !== 10) {
+                Swal.fire({icon: 'error', title: 'Invalid Phone Number', text: 'Please enter a complete 10-digit number.', confirmButtonColor: '#613959'});
+                return;
+            }
+
+            const slots = Object.values(state.selected);
+            const neatlyFormattedPhone = document.getElementById('uContact').value;
+            
+            for(let slot of slots) {
+                await push(ref(db, 'bookings'), {
+                    key: slot.key, 
+                    date: state.date, 
+                    machine: slot.type + slot.id, 
+                    time: slot.time,
+                    name: document.getElementById('uName').value, 
+                    contact: neatlyFormattedPhone, 
+                    uid: userId
+                });
+            }
+            
+            Swal.fire({icon: 'success', title: 'Booked!', text: 'Your laundry slots have been reserved.', timer: 2000, showConfirmButton: false});
+            
+            state.selected = {};
+            switchView('main');
+        };
+        document.getElementById('bookingForm').addEventListener('submit', window.submitBooking);
+
+        function renderGrid() {
+            const grid = document.getElementById('grid');
+            
+            let html = '<div class="header-cell time-header" role="columnheader">Time</div>';
+            const times = Array.from({length:24},(_,i)=>`${String(i).padStart(2,'0')}:00`);
+            
+            times.forEach(t => html += `<div id="time-${t.replace(':','')}" class="header-cell time-header text-xs" role="columnheader">${t}</div>`);
+
+            const machines = [];
+            for(let i=1; i<=6; i++) machines.push({type:'W', id:i});
+            for(let i=1; i<=6; i++) machines.push({type:'D', id:i});
+
+            machines.forEach(m => {
+                const machineName = m.type + m.id;
+                const isBroken = state.maintenance[machineName] === true;
+                
+                let headerClass = isBroken ? 'bg-red-800 text-red-100' : '';
+                let headerAction = isAdmin ? `onclick="toggleMachineStatus('${machineName}')"` : '';
+                let displayTxt = machineName + (isBroken ? ' (OFF)' : '');
+
+                html += `<div class="resource-cell ${headerClass}" role="rowheader" ${headerAction} aria-label="${m.type === 'W' ? 'Washer' : 'Dryer'} ${m.id}">${displayTxt}</div>`;
+                
+                times.forEach(time => {
+                    if (isBroken) {
+                        html += `<button disabled class="slot-cell bg-gray-400 text-gray-700 cursor-not-allowed border border-gray-500" aria-label="${machineName} Out of Order">✕</button>`;
+                        return;
+                    }
+
+                    const key = `${m.type}${m.id}_${time}`;
+                    const b = state.bookings[key];
+                    const s = state.selected[key];
+                    
+                    let cls = 'empty', txt = '+';
+                    
+                    let machineFull = m.type === 'W' ? 'Washer' : 'Dryer';
+                    let statusLabel = "Available";
+
+                    if (b) {
+                        if(b.uid === userId) {
+                            cls = 'booked-user';
+                            statusLabel = "Booked by You";
+                        } else {
+                            cls = 'booked-other';
+                            statusLabel = `Booked by ${b.name}`;
+                        }
+                        txt = b.name ? b.name.substring(0, 6) : 'BUSY';
+                    } 
+                    else if (s) { 
+                        cls = 'selected'; 
+                        txt = '✓'; 
+                        statusLabel = "Selected";
+                    }
+
+                    const voiceLabel = `${machineFull} ${m.id} at ${time}, Status: ${statusLabel}`;
+
+                    html += `<button 
+                                class="slot-cell ${cls} w-full h-full focus:outline-none focus:ring-2 focus:ring-blue-500" 
+                                onclick="handleSlotClick('${key}','${m.type}','${m.id}','${time}')"
+                                aria-label="${voiceLabel}"
+                                title="${voiceLabel}"
+                            >
+                                ${txt}
+                            </button>`;
+                });
+            });
+            
+            grid.innerHTML = html;
+            
+            const c = Object.keys(state.selected).length;
+            document.getElementById('bookBtn').innerText = `Book Selected (${c})`;
+            document.getElementById('bookBtn').disabled = c === 0;
+        }
+
+        window.switchView = (v) => {
+            ['home','main','form'].forEach(id => {
+                const el = document.getElementById(id+'-view');
+                el.classList.add('hidden');
+            });
+            
+            document.getElementById(v+'-view').classList.remove('hidden');
+
+            if (v === 'main') {
+                setTimeout(scrollToCurrentTime, 100); 
+            }
+        };
+
+        window.handleSlotClick = async (key, type, id, time) => {
+            const booking = state.bookings[key];
+
+            if (booking) {
+                const infoHtml = `<b>Name:</b> ${booking.name}<br><b>Contact:</b> ${booking.contact}`;
+                
+                if (booking.uid === userId) {
+                    const res = await Swal.fire({
+                        title: 'Your Booking',
+                        html: `${infoHtml}<br><br>Do you want to cancel this booking?`,
+                        icon: 'info',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33',
+                        confirmButtonText: 'Cancel Booking',
+                        cancelButtonText: 'Keep it'
+                    });
+                    if (res.isConfirmed) {
+                        await remove(ref(db, 'bookings/' + booking.id)); 
+                        Swal.fire({title: 'Cancelled', text: 'Your slot is free again.', icon: 'success', timer: 1500, showConfirmButton: false});
+                    }
+                } else {
+                    Swal.fire({
+                        title: 'Booked Slot Details',
+                        html: infoHtml,
+                        icon: 'info',
+                        confirmButtonColor: '#613959'
+                    });
+                }
+            } 
+            else {
+                toggle(key, type, id, time);
+            }
+        };
+
+        window.toggle = (key, type, id, time) => {
+            if (state.selected[key]) {
+                delete state.selected[key];
+                renderGrid();
+                return;
+            }
+
+            const alreadyBooked = Object.values(state.bookings).filter(b => 
+                b.uid === userId && b.time === time && b.machine.startsWith(type)
+            ).length;
+
+            const currentlySelected = Object.values(state.selected).filter(s => 
+                s.time === time && s.type === type
+            ).length;
+
+            if ((alreadyBooked + currentlySelected) >= 2) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Limit Reached',
+                    text: 'You can only book 2 machines per hour.',
+                    confirmButtonColor: '#613959'
+                });
+                return;
+            }
+
+            state.selected[key] = { key, type, id, time };
+            renderGrid();
+        };
+        
+        window.showForm = () => {
+            document.getElementById('summary').innerHTML = Object.values(state.selected).map(s=>`<div class="py-1 border-b border-gray-200">► ${s.type === 'W' ? 'Washer' : 'Dryer'} ${s.id} at ${s.time}</div>`).join('');
+            switchView('form');
+        };
+
+        document.getElementById('datePicker').value = state.date;
+        document.getElementById('datePicker').onchange = (e) => {
+            state.date = e.target.value;
+            state.selected = {};
+            subscribeToDate(state.date);
+        };
+    </script>
+</body>
+</html>
