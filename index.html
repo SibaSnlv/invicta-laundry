@@ -128,14 +128,8 @@
         import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut, signInWithEmailAndPassword } 
         from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyDBgs5swsrhJSnwceMuccVKYtg-vhTC1f4",
-            authDomain: "invicta-laundry.firebaseapp.com",
-            projectId: "invicta-laundry",
-            storageBucket: "invicta-laundry.firebasestorage.app",
-            messagingSenderId: "74813556462",
-            appId: "1:74813556462:web:19e05746a934cfb6cc15ff"
-        };
+        import { firebaseConfig } from './firebase-config.js';
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
 
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
